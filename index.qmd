@@ -1,0 +1,561 @@
+---
+title: "**PRÁTICA ESTATÍSTICA II**"
+subtitle: "**PROJETO I — MUDANÇA NO CONSUMO DE PÃES, TORRADAS E BISCOITOS**"
+author: "Breno Borges (<brenoborges@id.uff.br>)"
+date: "13/05/2026"
+date-format: "DD/MM/YYYY"
+institute: "Universidade Federal Fluminense"
+format:
+  revealjs:
+    css: custom.css
+    slide-number: true
+    incremental: false
+    transition: slide
+    background-transition: fade
+    width: 1280
+    height: 720
+    margin: 0.07
+    auto-stretch: false
+    title-slide-attributes:
+      data-background-image: "Capa 2.jpg"
+      data-background-size: cover
+---
+
+```{r setup, echo=FALSE, message=FALSE, warning=FALSE}
+require(openxlsx)
+require(tidyverse)
+require(dplyr)
+require(gtsummary)
+require(gt)
+require(rstatix)
+require(ggplot2)
+require(qqplotr)
+require(DescTools)
+require(stringr)
+require(tidytext)
+require(ggwordcloud)
+require(forcats)
+library(patchwork)
+library(wordcloud2)
+
+theme_gtsummary_language("pt", big.mark = ".", decimal.mark = ",")
+
+Dados <- read.xlsx("Nutricao.xlsx")
+
+Dados$Raca_cor <- fct_collapse(Dados$Raca_cor,
+  Branca = "Branca", Parda = "Parda", Preta = "Preta",
+  Outros = c("Indígena","Amarela","Outro")
+)
+
+Dados$Escolaridade <- fct_collapse(Dados$Escolaridade,
+  "Ens. Fund. ou Analfabeto" = c("Ensino Fundamental Completo","Analfabeto"),
+  "Ensino Médio Completo"    = "Ensino Médio Completo",
+  "Ensino Superior Completo" = "Ensino Superior Completo",
+  "Pós-graduação"            = "Pós-graduação"
+)
+
+DadosQuali <- Dados %>% select(
+  Paes_Torradas_Biscoitos, Genero, Raca_cor, Regiao, Isolamento,
+  Trabalha, Profissional_Saude, Renda_familiar, Escolaridade, Covid,
+  Consulta_Nutricionista, Dificuldade_Financeira, Acesso_Alimento,
+  Tempo_Preparo_Refeicao, cigarro, atividade_fisica_pandemia
+)
+
+Dados1 <- Dados %>% select(Idade, Altura, Peso, IMC, Paes_Torradas_Biscoitos)
+
+cores_tema <- c("#2563eb", "#7c3aed", "#059669", "#ea580c")
+
+estilo_slide <- theme_minimal(base_size = 15) +
+  theme(
+    legend.position  = "bottom",
+    legend.title     = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.background  = element_rect(fill = "#f0f4f8", color = NA),
+    panel.background = element_rect(fill = "#f0f4f8", color = NA),
+    legend.background = element_rect(fill = "#f0f4f8", color = NA)
+  )
+```
+
+## {.chapter-slide .center}
+
+::: cap-block
+[CAPÍTULO 1]{.cap-label}
+
+[Introdução]{.cap-title}
+:::
+
+---
+
+## Contexto
+
+- A pandemia de **COVID-19** transformou aspectos **sociais**, **econômicos** e **comportamentais** da população
+- Isolamento, queda de renda e mudanças de rotina impactaram diretamente os **hábitos alimentares**
+- Compreender esses impactos é essencial para subsidiar **políticas públicas** em nutrição e saúde
+
+::: box-blue
+**Foco desta análise:** mudança no consumo de **pães, torradas e biscoitos** durante a pandemia
+:::
+
+---
+
+## Objetivos
+
+**Principal**
+
+- Avaliar a **associação** entre `Paes_Torradas_Biscoitos` e as demais variáveis da base
+
+**Específicos**
+
+- Identificar fatores **sociodemográficos** associados ao desfecho
+- Avaliar o papel da **renda**, **escolaridade** e **acesso a alimentos**
+- Investigar a influência do **isolamento social** e da **atividade física**
+- Explorar os **sentimentos** relatados na pandemia por grupo de consumo
+
+---
+
+## {.chapter-slide .center}
+
+::: cap-block
+[CAPÍTULO 2]{.cap-label}
+
+[Metodologia]{.cap-title}
+:::
+
+---
+
+## Dados e Variáveis
+
+- **Origem:** questionário online · 2022 · pós-graduação em Nutrição · UFF
+- **Amostra:** 2.310 indivíduos · 28 variáveis
+
+::: {.columns}
+::: {.column width="50%"}
+::: box-blue
+**Resposta**
+`Paes_Torradas_Biscoitos`
+Aumentou · Diminuiu · Não alterou · Não consumo
+:::
+
+::: box-green
+**Explicativas categóricas (15)**
+Gênero, Raça/cor, Região, Renda, Escolaridade, Isolamento, Trabalha, Cigarro, COVID-19, entre outras
+:::
+:::
+::: {.column width="50%"}
+::: box-orange
+**Explicativas contínuas (4)**
+Idade · Altura · Peso · IMC
+:::
+
+::: box-purple
+**Questão aberta (1)**
+`sentimentos_pandemia`
+:::
+:::
+:::
+
+---
+
+## Métodos Estatísticos
+
+::: {.columns}
+::: {.column width="50%"}
+**Variáveis categóricas** · $\alpha = 5\%$
+
+- **Qui-Quadrado** — freq. esperadas $\geq 5$
+- **Fisher** *(Monte Carlo, B=10.000)* — quando a condição falha *(Raça/cor, Região, Escolaridade)*
+- **V de Cramér** — intensidade da associação
+- **Resíduos padronizados** — caselas influentes ($|r| > 1{,}96$)
+:::
+::: {.column width="50%"}
+**Variáveis contínuas**
+
+- **Shapiro-Wilk** — normalidade por grupo
+- **Levene** — homogeneidade de variâncias
+- **ANOVA / Teste t** *(var. iguais)* — Altura, Peso, IMC
+- **ANOVA de Welch** — Idade
+- **Tukey / Games-Howell** — comparações múltiplas
+
+**Questão aberta**
+
+- **Nuvem de palavras** por categoria da variável resposta
+:::
+:::
+
+::: box-blue
+Pacotes: `gtsummary` · `rstatix` · `DescTools` · `ggplot2` · `tidytext` · `wordcloud2`
+:::
+
+---
+
+## {.chapter-slide .center}
+
+::: cap-block
+[CAPÍTULO 3]{.cap-label}
+
+[Resultados]{.cap-title}
+:::
+
+---
+
+## Variáveis Qualitativas — Tabela de Associações
+
+::: {style="overflow-y: auto; max-height: 78vh; margin-top: 0.3em;"}
+
+```{r tabela-quali, echo=FALSE, warning=FALSE, message=FALSE}
+cramer_fun <- function(data, variable, by, ...) {
+  tab <- table(data[[variable]], data[[by]])
+  v   <- cramer_v(tab)
+  tibble::tibble(`**Cramér**` = round(v, 3))
+}
+
+tbl_summary(
+  data    = DadosQuali,
+  by      = Paes_Torradas_Biscoitos,
+  percent = "row",
+  label   = list(
+    Genero                    ~ "Gênero<sup>Q</sup>",
+    Raca_cor                  ~ "Raça/cor autodeclarada<sup>F</sup>",
+    Regiao                    ~ "Região de residência<sup>F</sup>",
+    Isolamento                ~ "Isolamento social na pandemia<sup>Q</sup>",
+    Trabalha                  ~ "Situação de trabalho<sup>Q</sup>",
+    Profissional_Saude        ~ "É profissional da saúde<sup>Q</sup>",
+    Renda_familiar            ~ "Faixa de renda familiar<sup>Q</sup>",
+    Escolaridade              ~ "Nível de escolaridade<sup>F</sup>",
+    Covid                     ~ "Teve diagnóstico de COVID-19<sup>Q</sup>",
+    Consulta_Nutricionista    ~ "Realizou consulta com nutricionista<sup>Q</sup>",
+    Dificuldade_Financeira    ~ "Relatou dificuldade financeira<sup>Q</sup>",
+    Acesso_Alimento           ~ "Teve dificuldade de acesso a alimentos<sup>Q</sup>",
+    Tempo_Preparo_Refeicao    ~ "Mudança no tempo de preparo das refeições<sup>Q</sup>",
+    cigarro                   ~ "Hábito de fumar cigarro<sup>F</sup>",
+    atividade_fisica_pandemia ~ "Mudança na atividade física durante a pandemia<sup>Q</sup>"
+  )
+) %>%
+  add_p(
+    test = list(
+      Escolaridade ~ "fisher.test",
+      Raca_cor     ~ "fisher.test",
+      Regiao       ~ "fisher.test",
+      cigarro      ~ "fisher.test"
+    ),
+    test.args = list(
+      Escolaridade ~ list(simulate.p.value = TRUE, B = 10000),
+      Raca_cor     ~ list(simulate.p.value = TRUE, B = 10000),
+      Regiao       ~ list(simulate.p.value = TRUE, B = 10000),
+      cigarro      ~ list(simulate.p.value = TRUE, B = 10000)
+    ),
+    pvalue_fun = label_style_pvalue(digits = 3)
+  ) %>%
+  bold_p(t = 0.05) %>%
+  add_stat(fns = everything() ~ cramer_fun) %>%
+  modify_spanning_header(all_stat_cols() ~ "**Mudança no consumo de pães, torradas e biscoitos**") %>%
+  modify_header(label ~ "**Variáveis**") %>%
+  bold_labels() %>%
+  modify_header(all_stat_cols() ~ "**{level}**<br>{n} ({style_percent(p)}%)") %>%
+  modify_bold(columns = stat_1, rows =
+    (variable == "Genero"                    & label == "Feminino")               |
+    (variable == "Genero"                    & label == "Masculino")               |
+    (variable == "Isolamento"                & label == "Não")               |
+    (variable == "Isolamento"                & label == "Sim")               |
+    (variable == "Renda_familiar"            & label == "entre R$ 1.255 - R$ 8.640") |
+    (variable == "Renda_familiar"            & label == "mais de R$ 8.640") |
+    (variable == "Consulta_Nutricionista"    & label == "Não")               |
+    (variable == "Consulta_Nutricionista"    & label == "Sim")               |
+    (variable == "Dificuldade_Financeira"    & label == "Não")               |
+    (variable == "Dificuldade_Financeira"    & label == "Sim")               |
+    (variable == "Acesso_Alimento"           & label == "Não")               |
+    (variable == "Acesso_Alimento"           & label == "Sim")               |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Aumentou")          |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Diminuiu")          |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Não alterou")       |
+    (variable == "atividade_fisica_pandemia" & label == "Aumentou")          |
+    (variable == "atividade_fisica_pandemia" & label == "Diminuiu")          |
+    (variable == "atividade_fisica_pandemia" & label == "Não alterou")
+  ) %>%
+  modify_bold(columns = stat_2, rows =
+    (variable == "Raca_cor"                  & label == "Branca")            |
+    (variable == "Renda_familiar"            & label == "até R$ 1254,00")    |
+    (variable == "Renda_familiar"            & label == "entre R$ 1.255 - R$ 8.640") |
+    (variable == "Covid"                     & label == "Não")               |
+    (variable == "Covid"                     & label == "Sim")               |
+    (variable == "Consulta_Nutricionista"    & label == "Não")               |
+    (variable == "Consulta_Nutricionista"    & label == "Sim")               |
+    (variable == "Dificuldade_Financeira"    & label == "Não")               |
+    (variable == "Dificuldade_Financeira"    & label == "Sim")               |
+    (variable == "Acesso_Alimento"           & label == "Não")               |
+    (variable == "Acesso_Alimento"           & label == "Sim")               |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Aumentou")          |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Não alterou")       |
+    (variable == "atividade_fisica_pandemia" & label == "Aumentou")          |
+    (variable == "atividade_fisica_pandemia" & label == "Diminuiu")
+  ) %>%
+  modify_bold(columns = stat_3, rows =
+    (variable == "Genero"                    & label == "Feminino")          |
+    (variable == "Genero"                    & label == "Masculino")         |
+    (variable == "Raca_cor"                  & label == "Outros")            |
+    (variable == "Isolamento"                & label == "Não")               |
+    (variable == "Isolamento"                & label == "Sim")               |
+    (variable == "Renda_familiar"            & label == "até R$ 1254,00")    |
+    (variable == "Renda_familiar"            & label == "mais de R$ 8.640") |
+    (variable == "Dificuldade_Financeira"    & label == "Não")               |
+    (variable == "Dificuldade_Financeira"    & label == "Sim")               |
+    (variable == "Acesso_Alimento"           & label == "Não")               |
+    (variable == "Acesso_Alimento"           & label == "Sim")               |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Aumentou")          |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Diminuiu")          |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Não alterou")       |
+    (variable == "atividade_fisica_pandemia" & label == "Diminuiu")          |
+    (variable == "atividade_fisica_pandemia" & label == "Não alterou")
+  ) %>%
+  modify_bold(columns = stat_4, rows =
+    (variable == "Raca_cor"                  & label == "Branca")            |
+    (variable == "Consulta_Nutricionista"    & label == "Não")               |
+    (variable == "Consulta_Nutricionista"    & label == "Sim")               |
+    (variable == "Tempo_Preparo_Refeicao"    & label == "Diminuiu")          |
+    (variable == "atividade_fisica_pandemia" & label == "Aumentou")
+  ) %>%
+  modify_footnote(everything() ~ NA) %>%
+  as_gt() %>%
+  fmt_markdown(columns = label) %>%
+  tab_options(
+    table.font.size         = "18px",
+    heading.title.font.size = "22px",
+    column_labels.font.size = "20px"
+  )
+```
+
+:::
+
+---
+
+## Interpretação — Variáveis Qualitativas
+
+::: box-blue
+**Associações significativas** ($p < 0{,}05$) identificadas em:
+:::
+
+- **Gênero** — mulheres com maior proporção de aumento no consumo
+- **Isolamento social** — quem se isolou apresentou mais mudanças no consumo
+- **Renda familiar** — rendas mais baixas associadas a menor consumo
+- **Dificuldade financeira** e **acesso a alimentos** — forte associação com diminuição do consumo
+- **Tempo de preparo das refeições** — quem aumentou o tempo tendeu a aumentar o consumo
+- **Atividade física** — quem diminuiu a atividade associado ao aumento do consumo
+
+::: box-orange
+A maioria das associações apresentou intensidade **fraca a moderada** pelo V de Cramér
+:::
+
+---
+
+## Verificação de Normalidade — Densidade
+
+```{r densidade, echo=FALSE, warning=FALSE, message=FALSE, fig.width=14, fig.height=5.8, out.width="100%", fig.align="center"}
+p1 <- ggplot(Dados1, aes(x = Idade, fill = Paes_Torradas_Biscoitos)) +
+  geom_density(alpha = 0.45, color = NA) +
+  scale_fill_manual(values = cores_tema) +
+  labs(x = "Idade", y = "Densidade") + estilo_slide
+
+p2 <- ggplot(Dados1, aes(x = Altura, fill = Paes_Torradas_Biscoitos)) +
+  geom_density(alpha = 0.45, color = NA) +
+  scale_fill_manual(values = cores_tema) +
+  labs(x = "Altura", y = "Densidade") + estilo_slide
+
+p3 <- ggplot(Dados1, aes(x = Peso, fill = Paes_Torradas_Biscoitos)) +
+  geom_density(alpha = 0.45, color = NA) +
+  scale_fill_manual(values = cores_tema) +
+  labs(x = "Peso", y = "Densidade") + estilo_slide
+
+p4 <- ggplot(Dados1, aes(x = IMC, fill = Paes_Torradas_Biscoitos)) +
+  geom_density(alpha = 0.45, color = NA) +
+  scale_fill_manual(values = cores_tema) +
+  labs(x = "IMC", y = "Densidade") + estilo_slide
+
+(p1 + p2) / (p3 + p4) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
+```
+
+---
+
+## Verificação de Normalidade — QQ-Plot
+
+```{r qqplot, echo=FALSE, warning=FALSE, message=FALSE, fig.width=18, fig.height=8.5, out.width="100%", out.height="85%", fig.align="center"}
+qqbase <- list(
+  stat_qq_band(fill = "#dbeafe"),
+  stat_qq_line(color = "#2563eb"),
+  stat_qq_point(size = 0.5, alpha = 0.45),
+  facet_wrap(~Paes_Torradas_Biscoitos, scales = "free"),
+  theme_bw(base_size = 11),
+  theme(
+    strip.background = element_rect(fill = "#1e3a5f"),
+    strip.text       = element_text(color = "#ffffff", face = "bold"),
+    panel.background = element_rect(fill = "#f8fafc"),
+    plot.background  = element_rect(fill = "#f0f4f8", color = NA)
+  )
+)
+
+g1 <- ggplot(Dados1, aes(sample = Idade))  + qqbase + labs(title = "Idade",  x = "Quantis Teóricos", y = "Quantis Amostrais")
+g2 <- ggplot(Dados1, aes(sample = Altura)) + qqbase + labs(title = "Altura", x = "Quantis Teóricos", y = "Quantis Amostrais")
+g3 <- ggplot(Dados1, aes(sample = Peso))   + qqbase + labs(title = "Peso",   x = "Quantis Teóricos", y = "Quantis Amostrais")
+g4 <- ggplot(Dados1, aes(sample = IMC))    + qqbase + labs(title = "IMC",    x = "Quantis Teóricos", y = "Quantis Amostrais")
+
+(g1 + g2) / (g3 + g4)
+```
+
+---
+
+## Variáveis Quantitativas — Tabela de Associações {.scrollable}
+
+```{r tabela-quanti, echo=FALSE, warning=FALSE, message=FALSE}
+comparacoes_letras <- function(data, variable, by, ...) {
+  letras <- data.frame(
+    variavel   = c("Idade", "Peso", "Altura", "IMC"),
+    comparacao = c(
+      "Aumentou = a · Diminuiu = ab · Não alterou = b · Não consumo = ab",
+      "Aumentou = a · Diminuiu = a · Não alterou = a · Não consumo = a",
+      "Aumentou = b · Diminuiu = b · Não alterou = a · Não consumo = ab",
+      "Aumentou = a · Diminuiu = ab · Não alterou = b · Não consumo = ab"
+    ),
+    stringsAsFactors = FALSE
+  )
+  result <- letras$comparacao[letras$variavel == variable]
+  tibble::tibble(`**Comparações Múltiplas**` = result)
+}
+
+tbl_summary(
+  data      = Dados1,
+  by        = Paes_Torradas_Biscoitos,
+  statistic = all_continuous() ~ "{mean} ({sd})",
+  label     = list(
+    Idade  ~ "Idade<sup>W</sup>",
+    Altura ~ "Altura<sup>A</sup>",
+    Peso   ~ "Peso<sup>A</sup>",
+    IMC    ~ "IMC<sup>A</sup>"
+  )
+) %>%
+  add_p(
+    test      = everything() ~ "oneway.test",
+    test.args = list(
+      c(Altura, Peso, IMC) ~ list(var.equal = TRUE),
+      Idade                ~ list(var.equal = FALSE)
+    ),
+    pvalue_fun = label_style_pvalue(digits = 3)
+  ) %>%
+  bold_p(t = 0.05) %>%
+  modify_spanning_header(all_stat_cols() ~ "**Consumo de Pães, Torradas e Biscoitos**") %>%
+  modify_header(label ~ "**Variáveis**") %>%
+  bold_labels() %>%
+  modify_header(all_stat_cols() ~ "**{level}**<br>{n} ({style_percent(p)}%)") %>%
+  modify_footnote(everything() ~ NA) %>%
+  add_stat(fns = everything() ~ comparacoes_letras, location = everything() ~ "label") %>%
+  as_gt() %>%
+  fmt_markdown(columns = c(label, `**Comparações Múltiplas**`)) %>%
+  tab_options(
+    table.font.size         = "22px",
+    heading.title.font.size = "26px",
+    column_labels.font.size = "24px"
+  )
+```
+
+---
+
+## Interpretação — Variáveis Quantitativas
+
+::: box-blue
+Testes com diferença significativa ($p < 0{,}05$):
+:::
+
+- **Idade** — grupo "Não alterou" com média de idade maior que "Aumentou" · Welch
+- **Altura** — grupo "Não alterou" com média maior que "Aumentou" e "Diminuiu" · ANOVA
+- **IMC** — grupo "Não alterou" com IMC médio maior que "Aumentou" · ANOVA
+
+::: box-orange
+**Peso** não apresentou diferença significativa entre os grupos ($p > 0{,}05$)
+:::
+
+---
+
+## {data-background-color="#000000"}
+
+```{r nuvem, warning=FALSE, message=FALSE}
+stopwords_pt <- c(
+  "de","a","o","que","e","do","da","em","um","para","com","uma","os","no",
+  "se","na","por","mais","as","dos","como","mas","ao","ele","das","essa",
+  "seu","sua","ou","quando","muito","nos","já","eu","também","só","pelo",
+  "pela","até","isso","ela","entre","depois","sem","mesmo","aos","seus",
+  "quem","nas","me","esse","eles","você","essa","num","nem","suas","meu",
+  "às","minha","têm","numa","pelos","pelas","foi","não","ter","era","estar",
+  "todo","tudo","bem","nao","anos","cada","esta","este","nenhum","dias","mais",
+  "medo","muito","ficou","ficava","senti","sentia","pois","pela","pelo","para"
+)
+
+frequencia_palavras_paes <- Dados %>%
+  mutate(texto_limpo = as.character(sentimentos_pandemia)) %>%
+  mutate(texto_limpo = str_replace_all(texto_limpo, "[\\.,!?;:()\\[\\]{}\"'\\-]", " ")) %>%
+  mutate(texto_limpo = str_to_lower(texto_limpo)) %>%
+  unnest_tokens(output = palavra, input = texto_limpo) %>%
+  filter(palavra != "", str_length(palavra) > 3) %>%
+  filter(!palavra %in% stopwords_pt) %>%
+  group_by(palavra) %>%
+  summarise(freq = n(), .groups = "drop") %>%
+  mutate(freq = log(freq + 1)) %>%
+  rename(word = palavra) %>%
+  arrange(desc(freq))
+
+wordcloud2(
+  data            = frequencia_palavras_paes,
+  size            = 0.7,
+  fontWeight      = "bold",
+  color           = "random-light",
+  backgroundColor = "black",
+  shape           = "circle",
+  widgetsize      = c(1200, 660)
+)
+```
+
+---
+
+## Interpretação — Sentimentos na Pandemia
+
+- Palavras como *ansiedade*, *tristeza* e *isolamento* foram as mais frequentes em toda a amostra
+- Termos ligados a **estresse** e **angústia** foram dominantes entre os que **aumentaram** o consumo
+- O grupo que **diminuiu** o consumo relatou mais *preocupação* e *dificuldade*
+- O grupo **"Não alterou"** associou-se a termos de *rotina* e relativa *tranquilidade*
+
+::: box-blue
+Os sentimentos negativos da pandemia reforçam o papel do **estado emocional** sobre os hábitos alimentares
+:::
+
+---
+
+## {.chapter-slide .center}
+
+::: cap-block
+[CAPÍTULO 4]{.cap-label}
+
+[Conclusão]{.cap-title}
+:::
+
+---
+
+## Conclusão
+
+**Objetivo retomado:** avaliar fatores associados à mudança no consumo de pães, torradas e biscoitos
+
+::: box-blue
+**Variáveis com associação significativa:**
+
+- *Qualitativas:* Gênero · Isolamento · Renda · Dificuldade Financeira · Acesso a Alimentos · Tempo de Preparo · Atividade Física
+- *Quantitativas:* Idade · Altura · IMC
+:::
+
+**Principais interpretações**
+
+- Populações em **vulnerabilidade financeira** tenderam a **diminuir** o consumo
+- **Isolamento** e mudanças de rotina favoreceram o **aumento** do consumo
+- Pessoas mais jovens e com menor IMC concentraram-se no grupo que **aumentou** o consumo
+- **Sentimentos negativos** (ansiedade, estresse) estiveram presentes em todos os grupos
+
+::: box-orange
+Fatores **comportamentais**, **socioeconômicos** e **emocionais** atuam conjuntamente sobre os hábitos alimentares em contextos de crise
+:::
