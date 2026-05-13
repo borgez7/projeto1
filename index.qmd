@@ -2,7 +2,7 @@
 title: "**PRÁTICA ESTATÍSTICA II**"
 subtitle: "**PROJETO I — MUDANÇA NO CONSUMO DE PÃES, TORRADAS E BISCOITOS**"
 author: "Breno Borges (<brenoborges@id.uff.br>)"
-date: "13/05/2026"
+date: 2026-05-13
 date-format: "DD/MM/YYYY"
 institute: "Universidade Federal Fluminense"
 format:
@@ -477,7 +477,14 @@ Testes com diferença significativa ($p < 0{,}05$):
 
 ## {data-background-color="#000000"}
 
-```{r nuvem, warning=FALSE, message=FALSE}
+
+```{r nuvem, echo=FALSE, warning=FALSE, message=FALSE, fig.width=14, fig.height=8}
+
+library(tidyverse)
+library(tidytext)
+library(ggwordcloud)
+library(patchwork)
+
 stopwords_pt <- c(
   "de","a","o","que","e","do","da","em","um","para","com","uma","os","no",
   "se","na","por","mais","as","dos","como","mas","ao","ele","das","essa",
@@ -485,33 +492,103 @@ stopwords_pt <- c(
   "pela","até","isso","ela","entre","depois","sem","mesmo","aos","seus",
   "quem","nas","me","esse","eles","você","essa","num","nem","suas","meu",
   "às","minha","têm","numa","pelos","pelas","foi","não","ter","era","estar",
-  "todo","tudo","bem","nao","anos","cada","esta","este","nenhum","dias","mais",
-  "medo","muito","ficou","ficava","senti","sentia","pois","pela","pelo","para"
+  "todo","tudo","bem","nao","anos","cada","esta","este","nenhum","dias"
 )
 
-frequencia_palavras_paes <- Dados %>%
-  mutate(texto_limpo = as.character(sentimentos_pandemia)) %>%
-  mutate(texto_limpo = str_replace_all(texto_limpo, "[\\.,!?;:()\\[\\]{}\"'\\-]", " ")) %>%
-  mutate(texto_limpo = str_to_lower(texto_limpo)) %>%
-  unnest_tokens(output = palavra, input = texto_limpo) %>%
-  filter(palavra != "", str_length(palavra) > 3) %>%
-  filter(!palavra %in% stopwords_pt) %>%
-  group_by(palavra) %>%
-  summarise(freq = n(), .groups = "drop") %>%
-  mutate(freq = log(freq + 1)) %>%
-  rename(word = palavra) %>%
-  arrange(desc(freq))
+dados_nuvem <- Dados %>%
+  
+  filter(!is.na(sentimentos_pandemia)) %>%
+  
+  mutate(
+    texto_limpo = str_to_lower(sentimentos_pandemia),
+    
+    texto_limpo = str_replace_all(
+      texto_limpo,
+      "[[:punct:]]",
+      " "
+    )
+  ) %>%
+  
+  unnest_tokens(palavra, texto_limpo) %>%
+  
+  filter(
+    str_length(palavra) > 3,
+    !palavra %in% stopwords_pt
+  ) %>%
+  
+  count(Paes_Torradas_Biscoitos, palavra, sort = TRUE) %>%
+  
+  group_by(Paes_Torradas_Biscoitos) %>%
+  
+  slice_max(n, n = 50) %>%
+  
+  ungroup()
 
-wordcloud2(
-  data            = frequencia_palavras_paes,
-  size            = 0.7,
-  fontWeight      = "bold",
-  color           = "random-light",
-  backgroundColor = "black",
-  shape           = "circle",
-  widgetsize      = c(1200, 660)
+tema_nuvem <- theme_void() +
+  theme(
+    plot.background  = element_rect(fill = "black", color = NA),
+    panel.background = element_rect(fill = "black", color = NA),
+
+    plot.title = element_text(
+      color = "white",
+      size = 18,
+      face = "bold",
+      hjust = 0.5
+    )
+  )
+
+cores_nuvem <- c(
+  "#00F5FF",
+  "#39FF14",
+  "#FF00FF",
+  "#FFD700",
+  "#FF4500",
+  "#00BFFF"
 )
+
+criar_nuvem <- function(grupo){
+
+  dados_plot <- dados_nuvem %>%
+    filter(Paes_Torradas_Biscoitos == grupo) %>%
+    mutate(cor = sample(cores_nuvem, n(), replace = TRUE))
+
+  ggplot(
+    dados_plot,
+    aes(
+      label = palavra,
+      size  = n,
+      color = cor
+    )
+  ) +
+
+    geom_text_wordcloud(
+      rm_outside = TRUE,
+      show.legend = FALSE
+    ) +
+
+    scale_size(range = c(3, 18)) +
+
+    scale_color_identity() +
+
+    labs(title = grupo) +
+
+    tema_nuvem
+}
+
+set.seed(123)
+
+g1 <- criar_nuvem("Aumentou")
+g2 <- criar_nuvem("Diminuiu")
+g3 <- criar_nuvem("Não alterou")
+g4 <- criar_nuvem("Não consumo")
+
+(g1 + g2) / (g3 + g4)
+
 ```
+
+
+
+
 
 ---
 
